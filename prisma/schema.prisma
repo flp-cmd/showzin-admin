@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model categories {
+  categoryId       String             @id @db.Uuid
+  name             String?            @db.VarChar
+  isActive         Boolean?
+  createdAt        DateTime?          @db.Timestamp(6)
+  updatedAt        DateTime?          @db.Timestamp(6)
+  eventsCategories eventsCategories[]
+  newsCategories   newsCategories[]
+}
+
+model events {
+  eventId          String             @id @db.Uuid
+  producerId       String             @db.Uuid
+  localizationId   String             @db.Uuid
+  name             String?            @db.VarChar
+  description      String?
+  coverImageUrl    String?            @db.VarChar
+  openDate         DateTime?          @db.Timestamp(6)
+  startDate        DateTime?          @db.Timestamp(6)
+  endDate          DateTime?          @db.Timestamp(6)
+  isActive         Boolean?
+  createdAt        DateTime?          @db.Timestamp(6)
+  updatedAt        DateTime?          @db.Timestamp(6)
+  localizations    localizations      @relation(fields: [localizationId], references: [localizationId], onUpdate: NoAction)
+  producers        producers          @relation(fields: [producerId], references: [producerId], onUpdate: NoAction)
+  eventsCategories eventsCategories[]
+  eventsLikes      eventsLikes[]
+  newsEvents       newsEvents[]
+  toursEvents      toursEvents[]
+}
+
+model eventsCategories {
+  eventId    String     @db.Uuid
+  categoryId String     @db.Uuid
+  createdAt  DateTime?  @db.Timestamp(6)
+  updatedAt  DateTime?  @db.Timestamp(6)
+  categories categories @relation(fields: [categoryId], references: [categoryId], onDelete: Cascade, onUpdate: NoAction)
+  events     events     @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([eventId, categoryId])
+}
+
+model eventsLikes {
+  userId    String    @db.Uuid
+  eventId   String    @db.Uuid
+  createdAt DateTime? @db.Timestamp(6)
+  updatedAt DateTime? @db.Timestamp(6)
+  events    events    @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: NoAction)
+  users     users     @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([userId, eventId])
+}
+
+model localizations {
+  localizationId      String               @id @db.Uuid
+  name                String?              @db.VarChar
+  tag                 String?              @db.VarChar
+  zipCode             String?              @db.VarChar
+  address             String?              @db.VarChar
+  cityId              Int?
+  isActive            Boolean?
+  createdAt           DateTime?            @db.Timestamp(6)
+  updatedAt           DateTime?            @db.Timestamp(6)
+  events              events[]
+  localizationsCities localizationsCities? @relation(fields: [cityId], references: [cityId], onDelete: Restrict, onUpdate: NoAction)
+}
+
+model localizationsCities {
+  cityId              Int                  @id
+  name                String?              @db.VarChar
+  stateId             Int?
+  createdAt           DateTime?            @db.Timestamp(6)
+  updatedAt           DateTime?            @db.Timestamp(6)
+  localizations       localizations[]
+  localizationsStates localizationsStates? @relation(fields: [stateId], references: [stateId], onDelete: NoAction, onUpdate: NoAction)
+  usersCustomers      usersCustomers[]
+}
+
+model localizationsStates {
+  stateId             Int                   @id
+  name                String?               @db.VarChar
+  abbreviation        String?               @db.VarChar(2)
+  createdAt           DateTime?             @db.Timestamp(6)
+  updatedAt           DateTime?             @db.Timestamp(6)
+  localizationsCities localizationsCities[]
+}
+
+model news {
+  newsId         String           @id @db.Uuid
+  title          String?          @db.VarChar
+  slug           String?          @db.VarChar
+  content        String?
+  coverImage     String?          @db.VarChar
+  authorId       String?          @db.Uuid
+  isActive       Boolean?
+  createdAt      DateTime?        @db.Timestamp(6)
+  updatedAt      DateTime?        @db.Timestamp(6)
+  users          users?           @relation(fields: [authorId], references: [userId], onDelete: NoAction, onUpdate: NoAction)
+  newsCategories newsCategories[]
+  newsEvents     newsEvents[]
+  newsTours      newsTours[]
+}
+
+model newsCategories {
+  newsId     String     @db.Uuid
+  categoryId String     @db.Uuid
+  createdAt  DateTime?  @db.Timestamp(6)
+  updatedAt  DateTime?  @db.Timestamp(6)
+  categories categories @relation(fields: [categoryId], references: [categoryId], onDelete: Cascade, onUpdate: NoAction)
+  news       news       @relation(fields: [newsId], references: [newsId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([newsId, categoryId])
+}
+
+model newsEvents {
+  newsId    String    @db.Uuid
+  eventId   String    @db.Uuid
+  createdAt DateTime? @db.Timestamp(6)
+  updatedAt DateTime? @db.Timestamp(6)
+  events    events    @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: NoAction)
+  news      news      @relation(fields: [newsId], references: [newsId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([newsId, eventId])
+}
+
+model newsTours {
+  newsId    String    @db.Uuid
+  tourId    String    @db.Uuid
+  createdAt DateTime? @db.Timestamp(6)
+  updatedAt DateTime? @db.Timestamp(6)
+  news      news      @relation(fields: [newsId], references: [newsId], onDelete: Cascade, onUpdate: NoAction)
+  tours     tours     @relation(fields: [tourId], references: [tourId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([newsId, tourId])
+}
+
+model producers {
+  producerId     String    @id @db.Uuid
+  name           String?   @db.VarChar
+  documentNumber String?   @db.VarChar
+  isActive       Boolean?
+  createdAt      DateTime? @db.Timestamp(6)
+  updatedAt      DateTime? @db.Timestamp(6)
+  events         events[]
+}
+
+model tours {
+  tourId        String        @id @db.Uuid
+  name          String?       @db.VarChar
+  description   String?
+  coverImageUrl String?       @db.VarChar
+  isActive      Boolean?
+  createdAt     DateTime?     @db.Timestamp(6)
+  updatedAt     DateTime?     @db.Timestamp(6)
+  newsTours     newsTours[]
+  toursEvents   toursEvents[]
+}
+
+model toursEvents {
+  tourId    String    @db.Uuid
+  eventId   String    @db.Uuid
+  isActive  Boolean?
+  createdAt DateTime? @db.Timestamp(6)
+  updatedAt DateTime? @db.Timestamp(6)
+  events    events    @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: NoAction)
+  tours     tours     @relation(fields: [tourId], references: [tourId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([tourId, eventId])
+}
+
+model users {
+  userId           String             @id @db.Uuid
+  type             String?            @db.VarChar
+  email            String             @unique @db.VarChar
+  isActive         Boolean?
+  createdAt        DateTime?          @db.Timestamp(6)
+  updatedAt        DateTime?          @db.Timestamp(6)
+  eventsLikes      eventsLikes[]
+  news             news[]
+  usersAdmins      usersAdmins?
+  usersCredentials usersCredentials[]
+  usersCustomers   usersCustomers?
+}
+
+model usersAdmins {
+  userId    String    @id @db.Uuid
+  createdAt DateTime? @db.Timestamp(6)
+  updatedAt DateTime? @db.Timestamp(6)
+  users     users     @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model usersCredentials {
+  credentialId String    @id @db.Uuid
+  userId       String?   @db.Uuid
+  provider     String?   @db.VarChar
+  providerId   String?   @db.VarChar
+  passwordHash String?   @db.VarChar
+  isActive     Boolean?
+  createdAt    DateTime? @db.Timestamp(6)
+  updatedAt    DateTime? @db.Timestamp(6)
+  users        users?    @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model usersCustomers {
+  userId              String               @id @db.Uuid
+  firstName           String?              @db.VarChar
+  lastName            String?              @db.VarChar
+  gender              String?              @db.VarChar(10)
+  birthDate           DateTime?            @db.Date
+  cityId              Int?
+  phone               String?              @db.VarChar
+  isActive            Boolean?
+  createdAt           DateTime?            @db.Timestamp(6)
+  updatedAt           DateTime?            @db.Timestamp(6)
+  localizationsCities localizationsCities? @relation(fields: [cityId], references: [cityId], onDelete: Restrict, onUpdate: NoAction)
+  users               users                @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
+}
