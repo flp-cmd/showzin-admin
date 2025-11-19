@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
-import { hashPassword } from "@/lib/auth";
-import { randomUUID } from "crypto";
+import { NextRequest } from "next/server";
+import { generateToken, hashPassword } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { RegisterRequest } from "@/types/auth";
+import { AuthResponse, RegisterRequest } from "@/types/auth";
+import { successResponse, errorResponse } from "@/server/apiResponse";
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,31 +11,19 @@ export async function POST(request: NextRequest) {
 
     // Validation
     if (!email) {
-      return NextResponse.json(
-        { error: "Email é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Email é obrigatório", 400);
     }
 
     if (!password) {
-      return NextResponse.json(
-        { error: "Senha é obrigatória" },
-        { status: 400 }
-      );
+      return errorResponse("Senha é obrigatória", 400);
     }
 
     if (!firstName || !lastName) {
-      return NextResponse.json(
-        { error: "Nome completo é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Nome completo é obrigatório", 400);
     }
 
     if (password.length < 8) {
-      return NextResponse.json(
-        { error: "A senha deve ter no mínimo 8 caracteres" },
-        { status: 400 }
-      );
+      return errorResponse("A senha deve ter no mínimo 8 caracteres", 400);
     }
 
     // Validate if email already exists
@@ -44,23 +32,16 @@ export async function POST(request: NextRequest) {
     });
 
     if (existingUser) {
-      return NextResponse.json(
-        { error: "Email já cadastrado" },
-        { status: 409 }
-      );
+      return errorResponse("Email já cadastrado", 409);
     }
 
     // Password hash
     const passwordHash = await hashPassword(password);
 
-    const userId = randomUUID();
-    const credentialId = randomUUID();
-
     const now = new Date();
 
-    await prisma.users.create({
+    const newUser = await prisma.users.create({
       data: {
-        userId,
         email,
         type: "admin",
         isActive: true,
@@ -68,7 +49,6 @@ export async function POST(request: NextRequest) {
         updatedAt: now,
         usersCredentials: {
           create: {
-            credentialId,
             passwordHash,
             isActive: true,
             createdAt: now,
@@ -84,15 +64,24 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(
-      { message: "Admin created successfully!" },
-      { status: 201 }
-    );
+    const accessToken = await generateToken({
+      userId: newUser.userId,
+      email,
+      type: "admin",
+    });
+
+    const response: AuthResponse = {
+      accessToken,
+      user: {
+        userId: newUser.userId,
+        email,
+        type: "admin",
+      },
+    };
+
+    return successResponse<AuthResponse>(response, 201);
   } catch (error) {
     console.error("Register error:", error);
-    return NextResponse.json(
-      { error: "Error on creating admin" },
-      { status: 500 }
-    );
+    return errorResponse("Erro ao criar administrador", 500);
   }
 }

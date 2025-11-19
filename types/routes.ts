@@ -1,26 +1,35 @@
-export interface PaginationParams {
-  page?: number;
-  limit?: number;
-  isActive?: boolean;
-  categoryId?: string;
-}
+import { IconType } from "react-icons";
+import { RoutesEnum } from "@/configs/routes";
 
-export interface PaginationResponse<T> {
-  data: T[];
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
+export type Route = {
+  route: RoutesEnum;
+  url: string;
+  title?: string;
+  icon?: IconType;
+};
+
+export type BreadcrumbItem = {
+  route: RoutesEnum;
+  isDisabled?: boolean;
+  type?: string;
+  params?: {
+    [key: string]: string;
   };
+};
+
+export interface SidebarRoute {
+  name: string;
+  hide?: boolean;
+  links: SidebarRouteLink[];
 }
 
-export interface ApiError {
-  error: string;
-  details?: Record<string, unknown>;
-}
-
-// Tipos para parâmetros de rota do Next.js 14+
-export interface RouteParams<T = Record<string, string>> {
-  params: Promise<T>;
+export interface SidebarRouteLink {
+  name?: string;
+  permissions?: string[];
+  index?: number;
+  icon?: IconType;
+  route: RoutesEnum;
+  params?: { [key: string]: string | number };
+  disabled?: boolean;
+  isCurrent?: boolean;
 }

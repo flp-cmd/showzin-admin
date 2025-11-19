@@ -3,5 +3,5 @@ export interface CreateCategoryRequest {
 }
 
 export interface CategoryRouteParams {
-  categoryId: string;
+  categoryId: number;
 }

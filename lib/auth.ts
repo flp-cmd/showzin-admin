@@ -7,7 +7,7 @@ const JWT_SECRET = new TextEncoder().encode(
 );
 
 export interface UserJWTPayload {
-  userId: string;
+  userId: number;
   email: string;
   type: string;
 }
@@ -30,7 +30,7 @@ export async function verifyToken(
 
     // Validar que o payload contém os campos necessários
     if (
-      typeof payload.userId === "string" &&
+      typeof payload.userId === "number" &&
       typeof payload.email === "string" &&
       typeof payload.type === "string"
     ) {

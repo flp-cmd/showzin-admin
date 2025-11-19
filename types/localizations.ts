@@ -14,9 +14,35 @@ export interface UpdateLocalizationRequest {
 }
 
 export interface LocalizationRaw {
-  localizationId: string;
-  name: string;
-  zipCode: string;
-  address: string;
-  localizationsCities: { name: string } | null;
+  localizationId: number;
+  name: string | null;
+  zipCode: string | null;
+  address: string | null;
+  localizationsCities: { name: string | null } | null;
+}
+
+export interface LocalizationListItem {
+  localizationId: number;
+  name: string | null;
+  zipCode: string | null;
+  address: string | null;
+  city: string | null;
+}
+
+export interface LocalizationsListResponse {
+  localizations: LocalizationListItem[];
+}
+
+export interface LocalizationDetails {
+  localizationId: number;
+  name: string | null;
+  zipCode: string | null;
+  address: string | null;
+  cityId: number | null;
+  isActive: boolean | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  localizationsCities: {
+    name: string | null;
+  } | null;
 }

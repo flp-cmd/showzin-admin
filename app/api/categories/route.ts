@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { authenticate, isAdmin } from "@/lib/auth";
-import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { CreateCategoryRequest } from "@/types/categories";
+import { successResponse, errorResponse } from "@/server/apiResponse";
 
 export async function GET(request: NextRequest) {
   try {
@@ -27,13 +27,10 @@ export async function GET(request: NextRequest) {
       orderBy: { name: "asc" },
     });
 
-    return NextResponse.json({ categories });
+    return successResponse({ categories });
   } catch (error) {
     console.error("Get categories error:", error);
-    return NextResponse.json(
-      { error: "Erro ao buscar categorias" },
-      { status: 500 }
-    );
+    return errorResponse("Erro ao buscar categorias", 500);
   }
 }
 
@@ -41,24 +38,20 @@ export async function POST(request: NextRequest) {
   try {
     const user = await authenticate(request);
     if (!user || !isAdmin(user)) {
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+      return errorResponse("Não autorizado", 401);
     }
 
     const body: CreateCategoryRequest = await request.json();
     const { name } = body;
 
     if (!name) {
-      return NextResponse.json(
-        { error: "Nome é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Nome é obrigatório", 400);
     }
 
     const now = new Date();
 
     const category = await prisma.categories.create({
       data: {
-        categoryId: randomUUID(),
         name,
         isActive: true,
         createdAt: now,
@@ -66,12 +59,9 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(category, { status: 201 });
+    return successResponse(category, 201);
   } catch (error) {
     console.error("Create category error:", error);
-    return NextResponse.json(
-      { error: "Erro ao criar categoria" },
-      { status: 500 }
-    );
+    return errorResponse("Erro ao criar categoria", 500);
   }
 }

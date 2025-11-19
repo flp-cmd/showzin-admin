@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { authenticate, isAdmin } from "@/lib/auth";
-import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { CreateEventRequest } from "@/types/events";
+import { successResponse, errorResponse } from "@/server/apiResponse";
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,23 +10,35 @@ export async function GET(request: NextRequest) {
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "10");
     const isActive = searchParams.get("isActive");
-    const producerId = searchParams.get("producerId");
-    const categoryId = searchParams.get("categoryId");
+    const producerIdParam = searchParams.get("producerId");
+    const categoryIdParam = searchParams.get("categoryId");
 
     const skip = (page - 1) * limit;
 
+    // Construir where clause com tipos corretos
     const where: {
       isActive?: boolean;
-      producerId?: string;
-      eventsCategories?: { some: { categoryId: string } };
+      producerId?: number;
+      eventsCategories?: { some: { categoryId: number } };
     } = {};
+
     if (isActive !== null && isActive !== undefined) {
       where.isActive = isActive === "true";
     }
-    if (producerId) {
+
+    if (producerIdParam) {
+      const producerId = Number(producerIdParam);
+      if (isNaN(Number(producerId))) {
+        return errorResponse("ID do produtor inválido", 400);
+      }
       where.producerId = producerId;
     }
-    if (categoryId) {
+
+    if (categoryIdParam) {
+      const categoryId = parseInt(categoryIdParam, 10);
+      if (isNaN(categoryId)) {
+        return errorResponse("ID da categoria inválido", 400);
+      }
       where.eventsCategories = {
         some: { categoryId },
       };
@@ -62,8 +74,19 @@ export async function GET(request: NextRequest) {
       prisma.events.count({ where }),
     ]);
 
-    return NextResponse.json({
-      events,
+    const eventsFormatted = events.map((event) => ({
+      ...event,
+      producerId: event.producerId,
+      producers: event.producers
+        ? {
+            ...event.producers,
+            producerId: event.producers.producerId.toString(),
+          }
+        : null,
+    }));
+
+    return successResponse({
+      events: eventsFormatted,
       pagination: {
         page,
         limit,
@@ -73,10 +96,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("Get events error:", error);
-    return NextResponse.json(
-      { error: "Erro ao buscar eventos" },
-      { status: 500 }
-    );
+    return errorResponse("Erro ao buscar eventos", 500);
   }
 }
 
@@ -84,7 +104,7 @@ export async function POST(request: NextRequest) {
   try {
     const user = await authenticate(request);
     if (!user || !isAdmin(user)) {
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+      return errorResponse("Não autorizado", 401);
     }
 
     const body: CreateEventRequest = await request.json();
@@ -100,50 +120,74 @@ export async function POST(request: NextRequest) {
       categoryIds,
     } = body;
 
+    // Validações
     if (!name) {
-      return NextResponse.json(
-        { error: "Nome é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Nome é obrigatório", 400);
     }
     if (!producerId) {
-      return NextResponse.json(
-        { error: "Produtor é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Produtor é obrigatório", 400);
     }
     if (!localizationId) {
-      return NextResponse.json(
-        { error: "Localização é obrigatória" },
-        { status: 400 }
-      );
+      return errorResponse("Localização é obrigatória", 400);
     }
     if (!startDate) {
-      return NextResponse.json(
-        { error: "Data de início é obrigatória" },
-        { status: 400 }
-      );
+      return errorResponse("Data de início é obrigatória", 400);
     }
     if (!endDate) {
-      return NextResponse.json(
-        { error: "Data de término é obrigatória" },
-        { status: 400 }
-      );
+      return errorResponse("Data de término é obrigatória", 400);
     }
     if (!categoryIds || categoryIds.length === 0) {
-      return NextResponse.json(
-        { error: "Pelo menos uma categoria é obrigatória" },
-        { status: 400 }
-      );
+      return errorResponse("Pelo menos uma categoria é obrigatória", 400);
+    }
+
+    // Converter e validar IDs
+    const localizationIdInt = parseInt(localizationId.toString(), 10);
+    const categoryIdsInt = categoryIds.map((id: string | number) =>
+      parseInt(id.toString(), 10)
+    );
+
+    // Validar conversões
+    if (isNaN(Number(producerId))) {
+      return errorResponse("ID do produtor inválido", 400);
+    }
+    if (isNaN(localizationIdInt)) {
+      return errorResponse("ID da localização inválido", 400);
+    }
+    if (categoryIdsInt.some((id) => isNaN(id))) {
+      return errorResponse("IDs de categorias inválidos", 400);
+    }
+
+    // Verificar se produtor existe
+    const producerExists = await prisma.producers.findUnique({
+      where: { producerId: producerId },
+    });
+    if (!producerExists) {
+      return errorResponse("Produtor não encontrado", 404);
+    }
+
+    // Verificar se localização existe
+    const localizationExists = await prisma.localizations.findUnique({
+      where: { localizationId: localizationIdInt },
+    });
+    if (!localizationExists) {
+      return errorResponse("Localização não encontrada", 404);
+    }
+
+    // Verificar se categorias existem
+    const categoriesExist = await prisma.categories.findMany({
+      where: { categoryId: { in: categoryIdsInt } },
+    });
+    if (categoriesExist.length !== categoryIdsInt.length) {
+      return errorResponse("Uma ou mais categorias não encontradas", 404);
     }
 
     const now = new Date();
 
+    // Criar evento
     const event = await prisma.events.create({
       data: {
-        eventId: randomUUID(),
-        producerId,
-        localizationId,
+        producerId: producerId,
+        localizationId: localizationIdInt,
         name,
         description,
         coverImageUrl,
@@ -154,21 +198,39 @@ export async function POST(request: NextRequest) {
         createdAt: now,
         updatedAt: now,
         eventsCategories: {
-          create: categoryIds.map((categoryId: string) => ({
+          create: categoryIdsInt.map((categoryId: number) => ({
             categoryId,
             createdAt: now,
             updatedAt: now,
           })),
         },
       },
+      include: {
+        producers: true,
+        localizations: true,
+        eventsCategories: {
+          include: {
+            categories: true,
+          },
+        },
+      },
     });
 
-    return NextResponse.json(event, { status: 201 });
+    // Converter BigInt para string na resposta
+    const eventFormatted = {
+      ...event,
+      producerId: event.producerId.toString(),
+      producers: event.producers
+        ? {
+            ...event.producers,
+            producerId: event.producers.producerId.toString(),
+          }
+        : null,
+    };
+
+    return successResponse(eventFormatted, 201);
   } catch (error) {
     console.error("Create event error:", error);
-    return NextResponse.json(
-      { error: "Erro ao criar evento" },
-      { status: 500 }
-    );
+    return errorResponse("Erro ao criar evento", 500);
   }
 }

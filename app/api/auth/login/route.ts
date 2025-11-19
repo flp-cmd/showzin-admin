@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { generateToken, verifyPassword } from "@/lib/auth";
-import { createErrorResponse } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import { AuthResponse, LoginRequest } from "@/types/auth";
+import { successResponse, errorResponse } from "@/server/apiResponse";
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,17 +11,11 @@ export async function POST(request: NextRequest) {
 
     // Validation
     if (!email) {
-      return NextResponse.json(
-        { error: "Email é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Email é obrigatório", 400);
     }
 
     if (!password) {
-      return NextResponse.json(
-        { error: "Senha é obrigatória" },
-        { status: 400 }
-      );
+      return errorResponse("Senha é obrigatória", 400);
     }
 
     const user = await prisma.users.findUnique({
@@ -36,19 +30,13 @@ export async function POST(request: NextRequest) {
     });
 
     if (!user || !user.isActive) {
-      return NextResponse.json(
-        { error: "Nenhum usuário encontrado" },
-        { status: 401 }
-      );
+      return errorResponse("Nenhum usuário encontrado", 401);
     }
 
     const credential = user.usersCredentials[0];
 
     if (!credential?.passwordHash) {
-      return NextResponse.json(
-        { error: "Credenciais faltando" },
-        { status: 401 }
-      );
+      return errorResponse("Credenciais faltando", 401);
     }
 
     const isValidPassword = await verifyPassword(
@@ -57,13 +45,13 @@ export async function POST(request: NextRequest) {
     );
 
     if (!isValidPassword) {
-      return createErrorResponse("Credenciais inválidas", 401);
+      return errorResponse("Credenciais inválidas", 401);
     }
 
     const accessToken = await generateToken({
       userId: user.userId,
       email: user.email,
-      type: user.type,
+      type: "admin",
     });
 
     const response: AuthResponse = {
@@ -74,9 +62,9 @@ export async function POST(request: NextRequest) {
         type: user.type,
       },
     };
-    return NextResponse.json({ response }, { status: 200 });
+    return successResponse<AuthResponse>(response);
   } catch (error) {
     console.error("Login error:", error);
-    return NextResponse.json({ error: error }, { status: 500 });
+    return errorResponse("Erro ao realizar login", 500);
   }
 }

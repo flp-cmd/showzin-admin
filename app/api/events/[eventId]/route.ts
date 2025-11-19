@@ -1,7 +1,8 @@
 import { authenticate, isAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { UpdateEventRequest } from "@/types/events";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { successResponse, errorResponse } from "@/server/apiResponse";
 
 export async function PUT(
   request: NextRequest,
@@ -10,20 +11,17 @@ export async function PUT(
   try {
     const user = await authenticate(request);
     if (!user || !isAdmin(user)) {
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+      return errorResponse("Não autorizado", 401);
     }
 
     const { eventId } = await params;
 
     const existingEvent = await prisma.events.findUnique({
-      where: { eventId },
+      where: { eventId: Number(eventId) },
     });
 
     if (!existingEvent) {
-      return NextResponse.json(
-        { error: "Evento não encontrado" },
-        { status: 404 }
-      );
+      return errorResponse("Evento não encontrado", 404);
     }
 
     const body: UpdateEventRequest = await request.json();
@@ -41,32 +39,23 @@ export async function PUT(
     } = body;
 
     if (!name) {
-      return NextResponse.json(
-        { error: "Nome é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Nome é obrigatório", 400);
     }
     if (!producerId) {
-      return NextResponse.json(
-        { error: "Produtor é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Produtor é obrigatório", 400);
     }
     if (!localizationId) {
-      return NextResponse.json(
-        { error: "Localização é obrigatória" },
-        { status: 400 }
-      );
+      return errorResponse("Localização é obrigatória", 400);
     }
 
     const now = new Date();
 
     await prisma.eventsCategories.deleteMany({
-      where: { eventId },
+      where: { eventId: Number(eventId) },
     });
 
     const event = await prisma.events.update({
-      where: { eventId },
+      where: { eventId: Number(eventId) },
       data: {
         producerId,
         localizationId,
@@ -79,7 +68,7 @@ export async function PUT(
         isActive,
         updatedAt: now,
         eventsCategories: {
-          create: categoryIds.map((categoryId: string) => ({
+          create: categoryIds.map((categoryId: number) => ({
             categoryId,
             createdAt: now,
             updatedAt: now,
@@ -88,12 +77,9 @@ export async function PUT(
       },
     });
 
-    return NextResponse.json(event, { status: 200 });
+    return successResponse(event);
   } catch (error) {
     console.error("Update event error:", error);
-    return NextResponse.json(
-      { error: "Erro ao atualizar evento" },
-      { status: 500 }
-    );
+    return errorResponse("Erro ao atualizar evento", 500);
   }
 }

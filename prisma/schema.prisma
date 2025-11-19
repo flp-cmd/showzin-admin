@@ -9,7 +9,7 @@ datasource db {
 }
 
 model categories {
-  categoryId       String             @id @db.Uuid
+  categoryId       Int                @id @default(autoincrement())
   name             String?            @db.VarChar
   isActive         Boolean?
   createdAt        DateTime?          @db.Timestamp(6)
@@ -19,9 +19,9 @@ model categories {
 }
 
 model events {
-  eventId          String             @id @db.Uuid
-  producerId       String             @db.Uuid
-  localizationId   String             @db.Uuid
+  eventId          Int                @id @default(autoincrement())
+  producerId       Int
+  localizationId   Int
   name             String?            @db.VarChar
   description      String?
   coverImageUrl    String?            @db.VarChar
@@ -31,8 +31,8 @@ model events {
   isActive         Boolean?
   createdAt        DateTime?          @db.Timestamp(6)
   updatedAt        DateTime?          @db.Timestamp(6)
-  localizations    localizations      @relation(fields: [localizationId], references: [localizationId], onUpdate: NoAction)
   producers        producers          @relation(fields: [producerId], references: [producerId], onUpdate: NoAction)
+  localizations    localizations      @relation(fields: [localizationId], references: [localizationId], onUpdate: NoAction)
   eventsCategories eventsCategories[]
   eventsLikes      eventsLikes[]
   newsEvents       newsEvents[]
@@ -40,8 +40,8 @@ model events {
 }
 
 model eventsCategories {
-  eventId    String     @db.Uuid
-  categoryId String     @db.Uuid
+  eventId    Int
+  categoryId Int
   createdAt  DateTime?  @db.Timestamp(6)
   updatedAt  DateTime?  @db.Timestamp(6)
   categories categories @relation(fields: [categoryId], references: [categoryId], onDelete: Cascade, onUpdate: NoAction)
@@ -51,8 +51,8 @@ model eventsCategories {
 }
 
 model eventsLikes {
-  userId    String    @db.Uuid
-  eventId   String    @db.Uuid
+  userId    Int
+  eventId   Int
   createdAt DateTime? @db.Timestamp(6)
   updatedAt DateTime? @db.Timestamp(6)
   events    events    @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: NoAction)
@@ -62,7 +62,7 @@ model eventsLikes {
 }
 
 model localizations {
-  localizationId      String               @id @db.Uuid
+  localizationId      Int                  @id @default(autoincrement())
   name                String?              @db.VarChar
   tag                 String?              @db.VarChar
   zipCode             String?              @db.VarChar
@@ -76,7 +76,7 @@ model localizations {
 }
 
 model localizationsCities {
-  cityId              Int                  @id
+  cityId              Int                  @id @default(autoincrement())
   name                String?              @db.VarChar
   stateId             Int?
   createdAt           DateTime?            @db.Timestamp(6)
@@ -87,7 +87,7 @@ model localizationsCities {
 }
 
 model localizationsStates {
-  stateId             Int                   @id
+  stateId             Int                   @id @default(autoincrement())
   name                String?               @db.VarChar
   abbreviation        String?               @db.VarChar(2)
   createdAt           DateTime?             @db.Timestamp(6)
@@ -96,12 +96,12 @@ model localizationsStates {
 }
 
 model news {
-  newsId         String           @id @db.Uuid
+  newsId         Int              @id @default(autoincrement())
   title          String?          @db.VarChar
   slug           String?          @db.VarChar
   content        String?
   coverImage     String?          @db.VarChar
-  authorId       String?          @db.Uuid
+  authorId       Int?
   isActive       Boolean?
   createdAt      DateTime?        @db.Timestamp(6)
   updatedAt      DateTime?        @db.Timestamp(6)
@@ -112,8 +112,8 @@ model news {
 }
 
 model newsCategories {
-  newsId     String     @db.Uuid
-  categoryId String     @db.Uuid
+  newsId     Int
+  categoryId Int
   createdAt  DateTime?  @db.Timestamp(6)
   updatedAt  DateTime?  @db.Timestamp(6)
   categories categories @relation(fields: [categoryId], references: [categoryId], onDelete: Cascade, onUpdate: NoAction)
@@ -123,8 +123,8 @@ model newsCategories {
 }
 
 model newsEvents {
-  newsId    String    @db.Uuid
-  eventId   String    @db.Uuid
+  newsId    Int
+  eventId   Int
   createdAt DateTime? @db.Timestamp(6)
   updatedAt DateTime? @db.Timestamp(6)
   events    events    @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: NoAction)
@@ -134,8 +134,8 @@ model newsEvents {
 }
 
 model newsTours {
-  newsId    String    @db.Uuid
-  tourId    String    @db.Uuid
+  newsId    Int
+  tourId    Int
   createdAt DateTime? @db.Timestamp(6)
   updatedAt DateTime? @db.Timestamp(6)
   news      news      @relation(fields: [newsId], references: [newsId], onDelete: Cascade, onUpdate: NoAction)
@@ -145,7 +145,7 @@ model newsTours {
 }
 
 model producers {
-  producerId     String    @id @db.Uuid
+  producerId     Int    @id @default(autoincrement())
   name           String?   @db.VarChar
   documentNumber String?   @db.VarChar
   isActive       Boolean?
@@ -155,7 +155,7 @@ model producers {
 }
 
 model tours {
-  tourId        String        @id @db.Uuid
+  tourId        Int           @id @default(autoincrement())
   name          String?       @db.VarChar
   description   String?
   coverImageUrl String?       @db.VarChar
@@ -167,8 +167,8 @@ model tours {
 }
 
 model toursEvents {
-  tourId    String    @db.Uuid
-  eventId   String    @db.Uuid
+  tourId    Int
+  eventId   Int
   isActive  Boolean?
   createdAt DateTime? @db.Timestamp(6)
   updatedAt DateTime? @db.Timestamp(6)
@@ -179,7 +179,7 @@ model toursEvents {
 }
 
 model users {
-  userId           String             @id @db.Uuid
+  userId           Int                @id @default(autoincrement())
   type             String?            @db.VarChar
   email            String             @unique @db.VarChar
   isActive         Boolean?
@@ -193,15 +193,15 @@ model users {
 }
 
 model usersAdmins {
-  userId    String    @id @db.Uuid
+  userId    Int       @id
   createdAt DateTime? @db.Timestamp(6)
   updatedAt DateTime? @db.Timestamp(6)
   users     users     @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction)
 }
 
 model usersCredentials {
-  credentialId String    @id @db.Uuid
-  userId       String?   @db.Uuid
+  credentialId Int       @id @default(autoincrement())
+  userId       Int?
   provider     String?   @db.VarChar
   providerId   String?   @db.VarChar
   passwordHash String?   @db.VarChar
@@ -212,7 +212,7 @@ model usersCredentials {
 }
 
 model usersCustomers {
-  userId              String               @id @db.Uuid
+  userId              Int                  @id
   firstName           String?              @db.VarChar
   lastName            String?              @db.VarChar
   gender              String?              @db.VarChar(10)

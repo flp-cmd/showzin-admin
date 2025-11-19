@@ -2,11 +2,12 @@ import { authenticate, isAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
   CreateLocalizationRequest,
+  LocalizationListItem,
   LocalizationRaw,
 } from "@/types/localizations";
 import { toSlug } from "@/utils/formats";
-import { randomUUID } from "crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { successResponse, errorResponse } from "@/server/apiResponse";
 
 export async function GET(request: NextRequest) {
   try {
@@ -34,19 +35,20 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    const localizations = localizationsRaw.map((loc: LocalizationRaw) => ({
-      ...loc,
-      city: loc.localizationsCities?.name ?? null,
-      localizationsCities: undefined,
-    }));
+    const localizations: LocalizationListItem[] = localizationsRaw.map(
+      (loc: LocalizationRaw) => ({
+        localizationId: loc.localizationId,
+        name: loc.name,
+        zipCode: loc.zipCode,
+        address: loc.address,
+        city: loc.localizationsCities?.name ?? null,
+      })
+    );
 
-    return NextResponse.json({ localizations });
+    return successResponse({ localizations });
   } catch (error) {
     console.error("Get localizations error:", error);
-    return NextResponse.json(
-      { error: "Erro ao buscar locais" },
-      { status: 500 }
-    );
+    return errorResponse("Erro ao buscar locais", 500);
   }
 }
 
@@ -54,32 +56,23 @@ export async function POST(request: NextRequest) {
   try {
     const user = await authenticate(request);
     if (!user || !isAdmin(user)) {
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+      return errorResponse("Não autorizado", 401);
     }
 
     const body: CreateLocalizationRequest = await request.json();
     const { name, zipCode, address, cityId } = body;
 
     if (!name) {
-      return NextResponse.json(
-        { error: "Nome é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Nome é obrigatório", 400);
     }
     if (!zipCode) {
-      return NextResponse.json({ error: "CEP é obrigatório" }, { status: 400 });
+      return errorResponse("CEP é obrigatório", 400);
     }
     if (!address) {
-      return NextResponse.json(
-        { error: "Endereço é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Endereço é obrigatório", 400);
     }
     if (!cityId) {
-      return NextResponse.json(
-        { error: "Cidade é obrigatória" },
-        { status: 400 }
-      );
+      return errorResponse("Cidade é obrigatória", 400);
     }
 
     const now = new Date();
@@ -87,7 +80,6 @@ export async function POST(request: NextRequest) {
 
     const localization = await prisma.localizations.create({
       data: {
-        localizationId: randomUUID(),
         name,
         tag,
         zipCode,
@@ -99,9 +91,9 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(localization, { status: 201 });
+    return successResponse(localization, 201);
   } catch (error) {
     console.error("Create localization error", error);
-    return NextResponse.json({ error: "Erro ao criar local" }, { status: 500 });
+    return errorResponse("Erro ao criar local", 500);
   }
 }

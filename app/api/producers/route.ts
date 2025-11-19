@@ -1,8 +1,8 @@
 import { authenticate, isAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CreateProducerRequest } from "@/types/producers";
-import { randomUUID } from "crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { successResponse, errorResponse } from "@/server/apiResponse";
 
 export async function GET(request: NextRequest) {
   try {
@@ -23,16 +23,16 @@ export async function GET(request: NextRequest) {
         producerId: true,
         name: true,
         documentNumber: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
       },
     });
 
-    return NextResponse.json({ producers });
+    return successResponse({ producers });
   } catch (error) {
     console.error("Get producers error:", error);
-    return NextResponse.json(
-      { error: "Erro ao buscar produtoras" },
-      { status: 500 }
-    );
+    return errorResponse("Erro ao buscar produtoras", 500);
   }
 }
 
@@ -40,30 +40,23 @@ export async function POST(request: NextRequest) {
   try {
     const user = await authenticate(request);
     if (!user || !isAdmin(user)) {
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+      return errorResponse("Não autorizado", 401);
     }
 
     const body: CreateProducerRequest = await request.json();
     const { name, documentNumber } = body;
 
     if (!name) {
-      return NextResponse.json(
-        { error: "Nome é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Nome é obrigatório", 400);
     }
     if (!documentNumber) {
-      return NextResponse.json(
-        { error: "CNPJ é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("CNPJ é obrigatório", 400);
     }
 
     const now = new Date();
 
     const producer = await prisma.producers.create({
       data: {
-        producerId: randomUUID(),
         name,
         documentNumber,
         isActive: true,
@@ -72,12 +65,9 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(producer, { status: 201 });
+    return successResponse(producer, 201);
   } catch (error) {
     console.error("Create producer error", error);
-    return NextResponse.json(
-      { error: "Erro ao criar produtora" },
-      { status: 500 }
-    );
+    return errorResponse("Erro ao criar produtora", 500);
   }
 }

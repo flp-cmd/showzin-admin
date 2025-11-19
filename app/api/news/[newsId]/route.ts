@@ -2,7 +2,75 @@ import { authenticate, isAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { UpdateNewsRequest } from "@/types/news";
 import { toSlug } from "@/utils/formats";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { successResponse, errorResponse } from "@/server/apiResponse";
+
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ newsId: string }> }
+) {
+  try {
+    const { newsId } = await params;
+    const numericNewsId = Number(newsId);
+
+    if (!Number.isInteger(numericNewsId)) {
+      return errorResponse("Identificador inválido", 400);
+    }
+
+    const newsItem = await prisma.news.findUnique({
+      where: { newsId: numericNewsId },
+      include: {
+        users: {
+          select: {
+            userId: true,
+            email: true,
+            usersCustomers: {
+              select: {
+                firstName: true,
+                lastName: true,
+              },
+            },
+          },
+        },
+        newsCategories: {
+          include: {
+            categories: true,
+          },
+        },
+        newsTours: {
+          include: {
+            tours: {
+              select: {
+                tourId: true,
+                name: true,
+              },
+            },
+          },
+        },
+        newsEvents: {
+          include: {
+            events: {
+              select: {
+                eventId: true,
+                name: true,
+                coverImageUrl: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!newsItem) {
+      return errorResponse("Notícia não encontrada", 404);
+    }
+
+    return successResponse(newsItem);
+  } catch (error) {
+    console.error("Get news details error:", error);
+    return errorResponse("Erro ao buscar notícia", 500);
+  }
+}
 
 export async function PUT(
   request: NextRequest,
@@ -11,20 +79,22 @@ export async function PUT(
   try {
     const user = await authenticate(request);
     if (!user || !isAdmin(user)) {
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+      return errorResponse("Não autorizado", 401);
     }
 
     const { newsId } = await params;
+    const numericNewsId = Number(newsId);
+
+    if (!Number.isInteger(numericNewsId)) {
+      return errorResponse("Identificador inválido", 400);
+    }
 
     const existingNews = await prisma.news.findUnique({
-      where: { newsId },
+      where: { newsId: numericNewsId },
     });
 
     if (!existingNews) {
-      return NextResponse.json(
-        { error: "Notícia não encontrada" },
-        { status: 404 }
-      );
+      return errorResponse("Notícia não encontrada", 404);
     }
 
     const body: UpdateNewsRequest = await request.json();
@@ -39,35 +109,29 @@ export async function PUT(
     } = body;
 
     if (!title) {
-      return NextResponse.json(
-        { error: "Título é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Título é obrigatório", 400);
     }
     if (!content) {
-      return NextResponse.json(
-        { error: "Conteúdo é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Conteúdo é obrigatório", 400);
     }
 
     const now = new Date();
     const slug = toSlug(title);
 
     await prisma.newsCategories.deleteMany({
-      where: { newsId },
+      where: { newsId: numericNewsId },
     });
 
     await prisma.newsEvents.deleteMany({
-      where: { newsId },
+      where: { newsId: numericNewsId },
     });
 
     await prisma.newsTours.deleteMany({
-      where: { newsId },
+      where: { newsId: numericNewsId },
     });
 
     const newsItem = await prisma.news.update({
-      where: { newsId },
+      where: { newsId: numericNewsId },
       data: {
         title,
         slug,
@@ -76,21 +140,21 @@ export async function PUT(
         isActive,
         updatedAt: now,
         newsCategories: {
-          create: categoryIds.map((categoryId: string) => ({
+          create: categoryIds.map((categoryId: number) => ({
             categoryId,
             createdAt: now,
             updatedAt: now,
           })),
         },
         newsEvents: {
-          create: eventIds.map((eventId: string) => ({
+          create: eventIds.map((eventId: number) => ({
             eventId,
             createdAt: now,
             updatedAt: now,
           })),
         },
         newsTours: {
-          create: tourIds.map((tourId: string) => ({
+          create: tourIds.map((tourId: number) => ({
             tourId,
             createdAt: now,
             updatedAt: now,
@@ -99,12 +163,45 @@ export async function PUT(
       },
     });
 
-    return NextResponse.json(newsItem, { status: 200 });
+    return successResponse(newsItem);
   } catch (error) {
     console.error("Update news error:", error);
-    return NextResponse.json(
-      { error: "Erro ao atualizar notícia" },
-      { status: 500 }
-    );
+    return errorResponse("Erro ao atualizar notícia", 500);
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ newsId: string }> }
+) {
+  try {
+    const user = await authenticate(request);
+    if (!user || !isAdmin(user)) {
+      return errorResponse("Não autorizado", 401);
+    }
+
+    const { newsId } = await params;
+    const numericNewsId = Number(newsId);
+
+    if (!Number.isInteger(numericNewsId)) {
+      return errorResponse("Identificador inválido", 400);
+    }
+
+    const existingNews = await prisma.news.findUnique({
+      where: { newsId: numericNewsId },
+    });
+
+    if (!existingNews) {
+      return errorResponse("Notícia não encontrada", 404);
+    }
+
+    await prisma.news.delete({
+      where: { newsId: numericNewsId },
+    });
+
+    return successResponse({ message: "Notícia excluída com sucesso" });
+  } catch (error) {
+    console.error("Delete news error:", error);
+    return errorResponse("Erro ao excluir notícia", 500);
   }
 }

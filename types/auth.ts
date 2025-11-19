@@ -13,8 +13,17 @@ export interface RegisterRequest {
 export interface AuthResponse {
   accessToken: string;
   user: {
-    userId: string;
+    userId: number;
     email: string;
     type: string | null;
   };
 }
+
+export interface AuthUserData {
+  userId: number;
+  email: string;
+}
+
+export type AuthData = {
+  accessToken: string;
+};

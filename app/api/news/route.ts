@@ -1,9 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { authenticate, isAdmin } from "@/lib/auth";
-import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { CreateNewsRequest } from "@/types/news";
 import { toSlug } from "@/utils/formats";
+import { successResponse, errorResponse } from "@/server/apiResponse";
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,18 +11,19 @@ export async function GET(request: NextRequest) {
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "10");
     const isActive = searchParams.get("isActive");
-    const categoryId = searchParams.get("categoryId");
+    const categoryIdParam = searchParams.get("categoryId");
 
     const skip = (page - 1) * limit;
 
     const where: {
       isActive?: boolean;
-      newsCategories?: { some: { categoryId: string } };
+      newsCategories?: { some: { categoryId: number } };
     } = {};
     if (isActive !== null && isActive !== undefined) {
       where.isActive = isActive === "true";
     }
-    if (categoryId) {
+    if (categoryIdParam) {
+      const categoryId = parseInt(categoryIdParam, 10);
       where.newsCategories = {
         some: { categoryId },
       };
@@ -78,7 +79,7 @@ export async function GET(request: NextRequest) {
       prisma.news.count({ where }),
     ]);
 
-    return NextResponse.json({
+    return successResponse({
       news,
       pagination: {
         page,
@@ -89,10 +90,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("Get news error:", error);
-    return NextResponse.json(
-      { error: "Erro ao buscar notícias" },
-      { status: 500 }
-    );
+    return errorResponse("Erro ao buscar notícias", 500);
   }
 }
 
@@ -100,7 +98,7 @@ export async function POST(request: NextRequest) {
   try {
     const user = await authenticate(request);
     if (!user || !isAdmin(user)) {
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+      return errorResponse("Não autorizado", 401);
     }
 
     const userExists = await prisma.users.findUnique({
@@ -108,10 +106,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!userExists) {
-      return NextResponse.json(
-        { error: "Usuário não encontrado" },
-        { status: 404 }
-      );
+      return errorResponse("Usuário não encontrado", 404);
     }
 
     const body: CreateNewsRequest = await request.json();
@@ -125,17 +120,13 @@ export async function POST(request: NextRequest) {
     } = body;
 
     if (!title || !content) {
-      return NextResponse.json(
-        { error: "Título e conteúdo são obrigatórios" },
-        { status: 400 }
-      );
+      return errorResponse("Título e conteúdo são obrigatórios", 400);
     }
 
     const now = new Date();
 
     const newsItem = await prisma.news.create({
       data: {
-        newsId: randomUUID(),
         title,
         slug: toSlug(title),
         content,
@@ -145,21 +136,21 @@ export async function POST(request: NextRequest) {
         createdAt: now,
         updatedAt: now,
         newsCategories: {
-          create: categoryIds.map((categoryId: string) => ({
+          create: categoryIds.map((categoryId: number) => ({
             categoryId,
             createdAt: now,
             updatedAt: now,
           })),
         },
         newsEvents: {
-          create: eventIds.map((eventId: string) => ({
+          create: eventIds.map((eventId: number) => ({
             eventId,
             createdAt: now,
             updatedAt: now,
           })),
         },
         newsTours: {
-          create: tourIds.map((tourId: string) => ({
+          create: tourIds.map((tourId: number) => ({
             tourId,
             createdAt: now,
             updatedAt: now,
@@ -168,12 +159,9 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(newsItem, { status: 201 });
+    return successResponse(newsItem, 201);
   } catch (error) {
     console.error("Create news error:", error);
-    return NextResponse.json(
-      { error: "Erro ao criar notícia" },
-      { status: 500 }
-    );
+    return errorResponse("Erro ao criar notícia", 500);
   }
 }

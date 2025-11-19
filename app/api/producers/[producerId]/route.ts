@@ -1,7 +1,38 @@
 import { authenticate, isAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { UpdateProducerRequest } from "@/types/producers";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { successResponse, errorResponse } from "@/server/apiResponse";
+
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ producerId: string }> }
+) {
+  try {
+    const { producerId } = await params;
+
+    const producer = await prisma.producers.findUnique({
+      where: { producerId: Number(producerId) },
+      select: {
+        producerId: true,
+        name: true,
+        documentNumber: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    if (!producer) {
+      return errorResponse("Produtora não encontrada", 404);
+    }
+
+    return successResponse(producer);
+  } catch (error) {
+    console.error("Get producer error:", error);
+    return errorResponse("Erro ao buscar dados da produtora", 500);
+  }
+}
 
 export async function PUT(
   request: NextRequest,
@@ -10,40 +41,31 @@ export async function PUT(
   try {
     const user = await authenticate(request);
     if (!user || !isAdmin(user)) {
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+      return errorResponse("Não autorizado", 401);
     }
 
     const { producerId } = await params;
 
     const existingProducer = await prisma.producers.findUnique({
-      where: { producerId },
+      where: { producerId: Number(producerId) },
     });
 
     if (!existingProducer) {
-      return NextResponse.json(
-        { error: "Produtora não encontrada" },
-        { status: 404 }
-      );
+      return errorResponse("Produtora não encontrada", 404);
     }
 
     const body: UpdateProducerRequest = await request.json();
     const { name, documentNumber, isActive } = body;
 
     if (!name) {
-      return NextResponse.json(
-        { error: "Nome é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("Nome é obrigatório", 400);
     }
     if (!documentNumber) {
-      return NextResponse.json(
-        { error: "CNPJ é obrigatório" },
-        { status: 400 }
-      );
+      return errorResponse("CNPJ é obrigatório", 400);
     }
 
     const producer = await prisma.producers.update({
-      where: { producerId },
+      where: { producerId: Number(producerId) },
       data: {
         name,
         documentNumber,
@@ -52,12 +74,45 @@ export async function PUT(
       },
     });
 
-    return NextResponse.json(producer, { status: 200 });
+    return successResponse(producer);
   } catch (error) {
     console.error("Update producer error:", error);
-    return NextResponse.json(
-      { error: "Erro ao atualizar produtora" },
-      { status: 500 }
-    );
+    return errorResponse("Erro ao atualizar produtora", 500);
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ producerId: string }> }
+) {
+  try {
+    const user = await authenticate(request);
+    if (!user || !isAdmin(user)) {
+      return errorResponse("Não autorizado", 401);
+    }
+
+    const { producerId } = await params;
+    const numericProducerId = Number(producerId);
+
+    if (!Number.isInteger(numericProducerId)) {
+      return errorResponse("Identificador inválido", 400);
+    }
+
+    const existingProducer = await prisma.producers.findUnique({
+      where: { producerId: numericProducerId },
+    });
+
+    if (!existingProducer) {
+      return errorResponse("Produtora não encontrada", 404);
+    }
+
+    await prisma.producers.delete({
+      where: { producerId: numericProducerId },
+    });
+
+    return successResponse({ message: "Produtora excluída com sucesso" });
+  } catch (error) {
+    console.error("Delete producer error:", error);
+    return errorResponse("Erro ao excluir produtora", 500);
   }
 }
